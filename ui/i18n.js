@@ -173,6 +173,7 @@
     'Falta ffmpeg. Descárgalo desde Ajustes → Herramientas.': 'ffmpeg is missing. Download it from Settings → Tools.',
     'No se pudieron leer las cookies del navegador (ciérralo o usa un archivo cookies.txt).': 'Couldn\'t read the browser cookies (close it or use a cookies.txt file).',
     'No se pudieron descifrar las cookies del navegador. Usa Firefox o un archivo cookies.txt.': 'Couldn\'t decrypt the browser cookies. Use Firefox or a cookies.txt file.',
+    'No se encontró el perfil del navegador. Revisa el navegador elegido en Ajustes → Descargas → Cookies.': 'Couldn\'t find the browser profile. Check the browser selected in Settings → Downloads → Cookies.',
     'El servidor rechazó la descarga (403). Prueba con cookies o actualiza la app.': 'The server rejected the download (403). Try cookies or update yt-dlp.',
     'Demasiadas peticiones (429). Espera un poco o usa cookies.': 'Too many requests (429). Wait a bit or use cookies.',
     'El servidor tuvo un error temporal (5xx).': 'The server had a temporary error (5xx).', 'La conexión tardó demasiado en responder.': 'The connection took too long to respond.',

@@ -6,8 +6,10 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest  # noqa: E402
+from yt_dlp.cookies import CookieLoadError  # noqa: E402
+from yt_dlp.utils import DownloadError  # noqa: E402
 
-from jabsdlp import formatos, notificar, sponsor  # noqa: E402
+from jabsdlp import analizador, formatos, notificar, sponsor  # noqa: E402
 from jabsdlp.ajustes import PREFS_POR_DEFECTO, Ajustes  # noqa: E402
 from jabsdlp.api import Api, _segundos  # noqa: E402
 from jabsdlp.argumentos import ArgumentosInvalidos, interpretar  # noqa: E402
@@ -41,6 +43,29 @@ def prefs(**c):
 ])
 def test_errores_temporales(mensaje, temporal):
     assert clasificar_error(mensaje)[2] is temporal
+
+
+@pytest.mark.parametrize('error', [CookieLoadError('failed to load cookies'),
+                                   DownloadError("Sign in to confirm you're not a bot")])
+def test_analizar_muestra_fallo_de_descifrado(monkeypatch, error):
+    def extraer(ydl, *args, **kwargs):
+        ydl.report_warning('failed to decrypt with DPAPI')
+        raise error
+
+    monkeypatch.setattr(analizador.yt_dlp.YoutubeDL, 'extract_info', extraer)
+    a = analizador.Analizador({'cookies_modo': 'navegador', 'cookies_navegador': 'chrome'})
+    with pytest.raises(DownloadError, match='No se pudieron descifrar las cookies'):
+        a.analizar('https://example.com/video')
+
+
+def test_clasificar_error_de_perfil_envuelto_por_ytdlp():
+    try:
+        try:
+            raise FileNotFoundError('could not find firefox cookies database in ruta')
+        except FileNotFoundError:
+            raise CookieLoadError('failed to load cookies')
+    except CookieLoadError as error:
+        assert clasificar_error(error)[0] == 'cookies_perfil'
 
 
 # ---------- B. idioma del audio ----------

@@ -79,7 +79,14 @@ def runtimes_js():
 
 # (texto que aparece en el error de yt-dlp, código para traducir en la UI, mensaje en español, ¿es temporal?)
 # Los temporales se reintentan solos; los definitivos (privado, no disponible...) no.
+ERROR_COOKIES_DESCIFRAR = 'No se pudieron descifrar las cookies del navegador. Usa Firefox o un archivo cookies.txt.'
+
 ERRORES = [
+    ('Could not copy Chrome cookie database', 'cookies_copiar', 'No se pudieron leer las cookies del navegador (ciérralo o usa un archivo cookies.txt).', False),
+    ('cookies database in', 'cookies_perfil', 'No se encontró el perfil del navegador. Revisa el navegador elegido en Ajustes → Descargas → Cookies.', False),
+    ('Failed to decrypt', 'cookies_descifrar', ERROR_COOKIES_DESCIFRAR, False),
+    ('cannot decrypt', 'cookies_descifrar', ERROR_COOKIES_DESCIFRAR, False),
+    ('could not be decrypted', 'cookies_descifrar', ERROR_COOKIES_DESCIFRAR, False),
     ('HTTP Error 410', 'http410', 'No se puede descargar: error 410. La página no se descargó desde el servidor. '
                                   'Probablemente lo bloqueó por no coincidir el hash del video.', True),
     ('Sign in to confirm', 'bot', 'YouTube pide iniciar sesión para confirmar que no eres un bot. Configura cookies en Ajustes.', False),
@@ -96,8 +103,6 @@ ERRORES = [
     ('Requested format is not available', 'formato', 'El formato elegido ya no está disponible. Prueba con Auto.', False),
     ('ffmpeg is not installed', 'ffmpeg', 'Falta ffmpeg. Descárgalo desde Ajustes → Herramientas.', False),
     ('ffprobe and ffmpeg not found', 'ffmpeg', 'Falta ffmpeg. Descárgalo desde Ajustes → Herramientas.', False),
-    ('Could not copy', 'cookies_copiar', 'No se pudieron leer las cookies del navegador (ciérralo o usa un archivo cookies.txt).', False),
-    ('Failed to decrypt', 'cookies_descifrar', 'No se pudieron descifrar las cookies del navegador. Usa Firefox o un archivo cookies.txt.', False),
     ('HTTP Error 403', 'http403', 'El servidor rechazó la descarga (403). Prueba con cookies o actualiza la app.', True),
     ('HTTP Error 404', 'http404', 'No se encontró (404): el enlace no existe o ya caducó.', False),
     ('HTTP Error 429', 'http429', 'Demasiadas peticiones (429). Espera un poco o usa cookies.', True),
@@ -124,6 +129,10 @@ def _limpiar_mensaje(mensaje):
 def clasificar_error(mensaje):
     """(código, mensaje en español, ¿temporal?) para un error de yt-dlp."""
     texto = _limpiar_mensaje(mensaje)
+    if 'failed to load cookies' in texto.lower() and isinstance(mensaje, BaseException):
+        causa = mensaje.__cause__ or mensaje.__context__
+        if causa:
+            texto = f'{texto}\n{_limpiar_mensaje(causa)}'
     for clave, codigo, amigable, temporal in ERRORES:
         if clave.lower() in texto.lower():
             return codigo, amigable, temporal

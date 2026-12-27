@@ -1,4 +1,5 @@
 import hashlib
+import io
 import os
 import sys
 from contextlib import contextmanager
@@ -153,6 +154,48 @@ def test_actualizar_descarga_cuando_hay_mas_nueva(tmp_path, monkeypatch):
     tras = actualizador.leer_estado()
     assert tras['version'] == '2026.10.5'
     assert 'roto' not in tras and 'version_rota' not in tras and 'motivo' not in tras
+
+
+def test_cambiar_a_estable_reutiliza_ejs_en_uso(tmp_path, monkeypatch):
+    nightly = '2026.12.22.232701.dev0'
+    estable = '2026.12.20'
+    preparar(tmp_path, monkeypatch, '2026.8.19', nightly)
+    rueda_nightly, ejs = actualizador.leer_estado()['archivos']
+    carpeta = tmp_path / 'JabsDLP' / 'yt-dlp'
+    assert carpeta.is_dir()
+    rueda_estable = f'yt_dlp-{estable}-py3-none-any.whl'
+    contenido = b'rueda estable'
+
+    def rueda(nombre, datos):
+        return {'packagetype': 'bdist_wheel', 'filename': nombre,
+                'url': f'https://files.pythonhosted.org/{nombre}',
+                'digests': {'sha256': hashlib.sha256(datos).hexdigest()}}
+
+    def pypi(url):
+        if '/yt-dlp-ejs/' in url:
+            return {'urls': [rueda(ejs, b'')]}
+        if f'/{estable}/' in url:
+            return {'info': {'requires_dist': ['yt-dlp-ejs==0.8.0']}, 'urls': [rueda(rueda_estable, contenido)]}
+        return {'info': {'version': estable}}
+
+    def descargar(peticion, timeout):
+        assert peticion.full_url.endswith('/' + rueda_estable)
+        respuesta = io.BytesIO(contenido)
+        respuesta.headers = {'Content-Length': str(len(contenido))}
+        return respuesta
+
+    monkeypatch.setattr(actualizador, '_json', pypi)
+    monkeypatch.setattr(actualizador.urllib.request, 'urlopen', descargar)
+    with proceso_limpio(), (carpeta / ejs).open('rb'):
+        assert actualizador.activar() == nightly
+        assert actualizador.actualizar('estable')['estado'] == 'listo'
+        assert actualizador.estado_publico(nightly)['reiniciar']
+        assert (carpeta / rueda_nightly).exists()
+    assert actualizador.leer_estado()['archivos'] == [rueda_estable, ejs]
+    assert (carpeta / rueda_estable).read_bytes() == contenido
+    assert not list(carpeta.glob('*.parcial'))
+    with proceso_limpio():
+        assert actualizador.activar() == estable
 
 
 def test_estado_json_corrupto_no_rompe_activar(tmp_path, monkeypatch):

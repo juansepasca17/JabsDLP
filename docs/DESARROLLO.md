@@ -29,6 +29,20 @@ Para ejecutarla desde el código: `python main.py` (con `--debug` se abren las h
 | `ui/` | Interfaz (HTML, CSS y JS; solo `ui/vendor/hls.min.js` es de terceros) |
 | `android/` | App de Android (Kotlin + Chaquopy), reutiliza `ui/` y `jabsdlp/` |
 
+## Dónde buscar según el fallo
+
+| Si falla… | Empieza por… | Pruebas |
+| --- | --- | --- |
+| Buscar, instalar o cambiar de canal de yt-dlp | [actualizador.py](../jabsdlp/actualizador.py) para PyPI, caché, verificación y carga al reiniciar. En [api.py](../jabsdlp/api.py), busca `buscar_ytdlp` y `restaurar_ytdlp`. | [test_actualizador.py](../tests/test_actualizador.py) |
+| Analizar un enlace o leer cookies | [analizador.py](../jabsdlp/analizador.py) para la llamada a yt-dlp y sus avisos, [cookies.py](../jabsdlp/cookies.py) para el origen elegido y los archivos Netscape, [utilidades.py](../jabsdlp/utilidades.py) para `clasificar_error`. | [test_ajustes.py](../tests/test_ajustes.py) y [test_mejoras_12.py](../tests/test_mejoras_12.py) |
+| Mostrar esos ajustes o mensajes | Busca `pintarAjustes` en [app.js](../ui/app.js), `aj-cookies-modo` o `buscar-ytdlp` en [index.html](../ui/index.html) y el texto en español en [i18n.js](../ui/i18n.js). | [test_ui_sintaxis.py](../tests/test_ui_sintaxis.py) |
+
+Para ejecutar solo las pruebas de estos dos flujos:
+
+```powershell
+python -m pytest -q tests/test_actualizador.py tests/test_ajustes.py tests/test_mejoras_12.py tests/test_ui_sintaxis.py
+```
+
 ## Android
 
 La versión de Android está en `android/` y usa las mismas carpetas `ui/` y `jabsdlp/`. Cómo está hecha y cómo se pasa una versión nueva: [android/PORTAR.md](../android/PORTAR.md).

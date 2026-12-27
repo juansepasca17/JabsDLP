@@ -18,13 +18,18 @@ MAX_CACHE = 40
 
 
 class Silencioso:
+    def __init__(self):
+        self.error_cookies = None
+
     def debug(self, msg):
-        pass
+        if any(pista in msg.lower() for pista in ('decrypt', 'cookie database')):
+            codigo, texto, _ = clasificar_error(msg)
+            if codigo and codigo.startswith('cookies_'):
+                self.error_cookies = texto
 
     info = warning = debug
 
-    def error(self, msg):
-        pass
+    error = debug
 
 
 def _miniatura(info, ancho_max=None):
@@ -110,6 +115,13 @@ class Analizador:
         try:
             with yt_dlp.YoutubeDL(opciones) as ydl:
                 info = ydl.sanitize_info(ydl.extract_info(url, download=False))
+        except yt_dlp.utils.YoutubeDLError as error:
+            codigo, _, _ = clasificar_error(error)
+            detalle = opciones['logger'].error_cookies
+            if ('cookiesfrombrowser' in extra and detalle
+                    and (codigo == 'bot' or 'failed to load cookies' in str(error).lower())):
+                raise yt_dlp.utils.DownloadError(detalle) from error
+            raise
         finally:
             borrar_temporal(temporal)
 

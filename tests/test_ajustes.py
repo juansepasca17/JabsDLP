@@ -2,6 +2,8 @@ import os
 import sys
 import tempfile
 
+from yt_dlp.cookies import YoutubeDLCookieJar
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from jabsdlp import cookies  # noqa: E402
@@ -79,3 +81,19 @@ def test_cookies_normalizadas_y_limpieza(tmp_path):
     huerfano.close()
     cookies.limpiar_temporales_huerfanos()
     assert not os.path.exists(huerfano.name)
+
+
+def test_cookies_httponly_sobreviven_normalizacion(tmp_path):
+    origen = tmp_path / 'cookies.txt'
+    origen.write_text('# HTTP Cookie File\n# comentario\n'
+                      '#HttpOnly_ejemplo.com\tTRUE\t/\tTRUE\t0\tprueba\tvalor\n', encoding='utf-8-sig')
+    temporal = cookies.normalize_netscape_cookie_file(origen)
+    try:
+        jar = YoutubeDLCookieJar(temporal)
+        jar.load()
+        cookie, = jar
+        assert (cookie.domain, cookie.name, cookie.value) == ('.ejemplo.com', 'prueba', 'valor')
+        with open(temporal, encoding='utf-8') as f:
+            assert '#HttpOnly_.ejemplo.com\tTRUE' in f.read()
+    finally:
+        cookies.borrar_temporal(temporal)

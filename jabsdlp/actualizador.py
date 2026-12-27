@@ -3,7 +3,7 @@
 Descarga desde PyPI la última versión del canal elegido (estable o nightly) junto con el yt-dlp-ejs que esa
 versión fija, verifica el SHA-256 de ambos y los guarda en %LOCALAPPDATA%\\JabsDLP\\yt-dlp. Al arrancar,
 activar() hace que `import yt_dlp` cargue esa versión si es más nueva que la incluida en el .exe; si no
-importa bien, se vuelve a la incluida. Solo se guarda la última descarga.
+importa bien, se vuelve a la incluida. También se conservan las ruedas en uso hasta el reinicio.
 
 Este módulo no debe importar yt_dlp: se usa antes de que se cargue.
 """
@@ -34,7 +34,7 @@ _activa = None        # versión descargada que está en uso en este proceso (o 
 _incluida = None      # versión empaquetada; se lee antes de activar (después los metadatos apuntan a la descargada)
 _buscador = None
 _tarea = {'estado': 'inactivo', 'progreso': 0.0, 'mensaje': ''}
-_lock = threading.Lock()
+_lock = threading.RLock()
 
 
 def carpeta():
@@ -189,25 +189,44 @@ def ultima_version(canal):
 def _descargar(archivo, destino, progreso_base, peso):
     if not nombre_valido(archivo.get('filename')) or not str(archivo.get('url') or '').startswith(HOST_PYPI):
         raise RuntimeError('PyPI devolvió un archivo con nombre o dirección no válidos; se descartó.')
+    esperado = archivo['digests']['sha256']
+    try:
+        reutilizable = _sha256(destino) == esperado
+    except FileNotFoundError:
+        reutilizable = False
+    if reutilizable:
+        _tarea['progreso'] = progreso_base + peso
+        return
+    if _buscador and destino in _buscador.rutas:
+        raise RuntimeError('Hay un paquete en uso que debe reemplazarse. Usa la versión incluida, reinicia y vuelve a buscar.')
+
     sha = hashlib.sha256()
     temporal = destino + '.parcial'
     peticion = urllib.request.Request(archivo['url'], headers={'User-Agent': 'JabsDLP'})
-    with urllib.request.urlopen(peticion, timeout=60) as resp, open(temporal, 'wb') as f:
-        total = int(resp.headers.get('Content-Length') or archivo.get('size') or 0)
-        hecho = 0
-        while bloque := resp.read(1 << 16):
-            f.write(bloque)
-            sha.update(bloque)
-            hecho += len(bloque)
-            if total:
-                _tarea['progreso'] = progreso_base + peso * hecho / total
-    if sha.hexdigest() != archivo['digests']['sha256']:
-        os.unlink(temporal)
-        raise RuntimeError(f"La suma SHA-256 de {archivo['filename']} no coincide; se descartó.")
-    os.replace(temporal, destino)
+    try:
+        with urllib.request.urlopen(peticion, timeout=60) as resp, open(temporal, 'wb') as f:
+            total = int(resp.headers.get('Content-Length') or archivo.get('size') or 0)
+            hecho = 0
+            while bloque := resp.read(1 << 16):
+                f.write(bloque)
+                sha.update(bloque)
+                hecho += len(bloque)
+                if total:
+                    _tarea['progreso'] = progreso_base + peso * hecho / total
+        if sha.hexdigest() != esperado:
+            raise RuntimeError(f"La suma SHA-256 de {archivo['filename']} no coincide; se descartó.")
+        os.replace(temporal, destino)
+    finally:
+        try:
+            os.unlink(temporal)
+        except OSError:
+            pass
 
 
 def _limpiar(conservar):
+    conservar = set(conservar)
+    if _buscador:
+        conservar.update(os.path.basename(ruta) for ruta in _buscador.rutas)
     for nombre in os.listdir(carpeta()):
         if nombre.endswith(('.whl', '.parcial')) and nombre not in conservar:
             try:
@@ -218,13 +237,14 @@ def _limpiar(conservar):
 
 def restaurar():
     """Borra la versión descargada; al reiniciar se usa la incluida."""
-    _limpiar(conservar=())
-    try:
-        os.unlink(os.path.join(carpeta(), 'error-carga.txt'))
-    except OSError:
-        pass
-    estado = leer_estado()
-    guardar_estado({'comprobado': estado.get('comprobado')})
+    with _lock:
+        estado = leer_estado()
+        guardar_estado({'comprobado': estado.get('comprobado')})
+        _limpiar(conservar=())
+        try:
+            os.unlink(os.path.join(carpeta(), 'error-carga.txt'))
+        except OSError:
+            pass
 
 
 def actualizar(canal='estable'):
@@ -252,7 +272,8 @@ def actualizar(canal='estable'):
                 _tarea.update(estado='al_dia', progreso=1.0, mensaje=mensaje)
                 return _tarea
             version_rota = estado.get('version_rota') or estado.get('version')
-            if estado.get('roto') and version_rota and tupla(objetivo) <= tupla(version_rota):
+            canal_roto = estado.get('canal') or ('nightly' if es_nightly(version_rota) else 'estable')
+            if estado.get('roto') and canal == canal_roto and version_rota and tupla(objetivo) <= tupla(version_rota):
                 # Una versión que falló al cargar no se vuelve a descargar ni a activar
                 # hasta que PyPI tenga una más nueva
                 guardar_estado(estado)
@@ -260,7 +281,8 @@ def actualizar(canal='estable'):
                            f'hasta que haya una más nueva.')
                 _tarea.update(estado='al_dia', progreso=1.0, mensaje=mensaje)
                 return _tarea
-            if tupla(objetivo) == tupla(estado.get('version')) and _rutas(estado) and not estado.get('roto'):
+            if (tupla(objetivo) == tupla(estado.get('version')) and not estado.get('roto')
+                    and _rutas(estado, verificar=True)):
                 guardar_estado(estado)
                 listo = tupla(objetivo) == tupla(en_uso)
                 _tarea.update(estado='al_dia' if listo else 'listo', progreso=1.0,
