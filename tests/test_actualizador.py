@@ -1,7 +1,9 @@
 import hashlib
 import io
 import os
+import socket
 import sys
+import urllib.error
 from contextlib import contextmanager
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -239,6 +241,52 @@ def test_actualizar_nightly_sin_descargables_da_error_claro(tmp_path, monkeypatc
         r = actualizador.actualizar('nightly')
         assert r['estado'] == 'error'
         assert 'PyPI no devolvió ninguna versión descargable.' in r['mensaje']
+
+
+def test_actualizar_reintenta_dns_de_windows_y_conserva_cache_si_persiste(tmp_path, monkeypatch):
+    preparar(tmp_path, monkeypatch, '2026.8.19', '2026.9.27.232945.dev0')
+    estado_anterior = actualizador.leer_estado()
+    llamadas = []
+    esperas = []
+
+    def fallo_dns(peticion, timeout):
+        llamadas.append(peticion.full_url)
+        raise urllib.error.URLError(socket.gaierror(11001, 'getaddrinfo failed'))
+
+    monkeypatch.setattr(actualizador.urllib.request, 'urlopen', fallo_dns)
+    monkeypatch.setattr(actualizador.time, 'sleep', esperas.append)
+
+    resultado = actualizador.actualizar('estable')
+    assert llamadas == ['https://pypi.org/pypi/yt-dlp/json'] * 3
+    assert esperas == [0.5, 1.0]
+    assert resultado['estado'] == 'error'
+    assert 'PyPI (DNS)' in resultado['mensaje'] and 'versión incluida' in resultado['mensaje']
+    assert actualizador.leer_estado() == estado_anterior
+
+
+def test_descargar_rueda_se_recupera_de_un_fallo_dns(tmp_path, monkeypatch):
+    contenido = b'rueda verificada'
+    nombre = 'yt_dlp-2026.12.12-py3-none-any.whl'
+    url = f'https://files.pythonhosted.org/{nombre}'
+    archivo = {'filename': nombre, 'url': url, 'digests': {'sha256': hashlib.sha256(contenido).hexdigest()}}
+    llamadas = []
+
+    def abrir(peticion, timeout):
+        llamadas.append(peticion.full_url)
+        if len(llamadas) == 1:
+            raise urllib.error.URLError(socket.gaierror(socket.EAI_AGAIN, 'fallo DNS temporal'))
+        respuesta = io.BytesIO(contenido)
+        respuesta.headers = {'Content-Length': str(len(contenido))}
+        return respuesta
+
+    monkeypatch.setattr(actualizador.urllib.request, 'urlopen', abrir)
+    monkeypatch.setattr(actualizador.time, 'sleep', lambda _: None)
+    destino = tmp_path / nombre
+
+    actualizador._descargar(archivo, str(destino), 0, 1)
+    assert llamadas == [url, url]
+    assert destino.read_bytes() == contenido
+    assert not list(tmp_path.glob('*.parcial'))
 
 
 def test_restaurar_borra_tambien_error_carga(tmp_path, monkeypatch):

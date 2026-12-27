@@ -44,7 +44,7 @@
     descarga: { estado: 'inactivo', progreso: 0 }, js: ['node'],
     impersonacion: { disponible: true, motivo: null, activo: false },
     aria2: { ruta: null, version: '1.37.0', descarga: { estado: 'inactivo', progreso: 0 } },
-    ytdlp: { en_uso: '2026.08.19', actualizada: false, nightly: false, incluida: '2026.8.19', descargada: null, roto: false, motivo_roto: null, version_rota: null, reiniciar: false,
+    ytdlp: { en_uso: '2026.12.12', actualizada: false, nightly: false, incluida: '2026.12.12', descargada: null, roto: false, motivo_roto: null, version_rota: null, reiniciar: false,
              tarea: { estado: 'inactivo', progreso: 0, mensaje: '' } },
   };
 
@@ -126,7 +126,7 @@
     { id: 'a3', titulo: 'Curso de C++ desde cero · Punteros y referencias', miniatura: miniatura(205, 255, 'C++ 02'), canal: 'Aprende Código', tipo: 'video', titulo_formato: 'Auto', estado: 'descargando', fase: 'Descargando video (1/2)', progreso: 0.45, descargado: 104857600, total: 233016320, velocidad: 12582912, eta: 11, creado: ahora - 200 },
     { id: 'a4', titulo: 'Layla Unplugged · Lección de guitarra', miniatura: miniatura(35, 10, 'Guitarra'), canal: 'Lecciones Eric', tipo: 'audio', titulo_formato: 'Opus · 130 kbps', estado: 'descargando', fase: 'Descargando', progreso: 0.78, descargado: 3355443, total: 4299161, velocidad: 2097152, eta: 1, creado: ahora - 150 },
     { id: 'a5', titulo: 'Curso de C++ desde cero · Clases y objetos', miniatura: miniatura(210, 260, 'C++ 03'), canal: 'Aprende Código', tipo: 'video', titulo_formato: 'Auto', estado: 'en_cola', fase: '', progreso: 0, creado: ahora - 100 },
-    { id: 'a6', titulo: 'Video privado de ejemplo', miniatura: null, canal: null, tipo: 'video', titulo_formato: 'Auto', estado: 'error', fase: 'Error', progreso: 0, error: 'YouTube pide iniciar sesión para confirmar que no eres un bot. Configura cookies en Ajustes.', hay_detalle: true, error_detalle: "ERROR: [youtube] dQw4w9WgXcQ: Unable to download API page: [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1028) (caused by SSLError('[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1028)'))", creado: ahora - 60 },
+    { id: 'a6', titulo: 'Video privado de ejemplo', miniatura: null, canal: null, tipo: 'video', titulo_formato: 'Auto', estado: 'error', fase: 'Error', progreso: 0, error: 'YouTube pide iniciar sesión para confirmar que no eres un bot. Intenta actualizar yt-dlp en Ajustes → Herramientas. Si el aviso continúa, configura tu sesión en Ajustes → Descargas → Cookies.', hay_detalle: true, error_detalle: "ERROR: [youtube] dQw4w9WgXcQ: Sign in to confirm you're not a bot", creado: ahora - 60 },
   ];
 
   function avanzar() {
@@ -183,17 +183,18 @@
       { url: 'https://vimeo.com/1', titulo: 'Documental de ballenas', miniatura: miniatura(200, 220, 'Ballenas'), duracion: 3120 } ] },
   ];
   window.__MOCK_API__ = {
-    async iniciar() { return { ok: true, app: 'JabsDLP', version: '1.4.0', ytdlp: '2026.08.19', ajustes, herramientas }; },
+    async iniciar() { return { ok: true, app: 'JabsDLP', version: '1.8.1', ytdlp: herramientas.ytdlp.en_uso, ajustes, herramientas }; },
     async herramientas() { return herramientas; },
     async detectar_gpu() { return herramientas; },
     async descargar_ffmpeg() { return herramientas.descarga; },
     async buscar_ytdlp() {
       const nightly = ajustes.ytdlp_canal === 'nightly';
       const y = herramientas.ytdlp;
-      y.tarea = { estado: 'descargando', progreso: 0.4, mensaje: nightly ? 'Descargando yt-dlp 2026.9.27.232945.dev0…' : 'Buscando la última versión…' };
+      const versionNightly = '2026.12.22.232701.dev0';
+      y.tarea = { estado: 'descargando', progreso: 0.4, mensaje: nightly ? `Descargando yt-dlp ${versionNightly}…` : 'Buscando la última versión…' };
       setTimeout(() => {
-        if (nightly) { y.descargada = '2026.9.27.232945.dev0'; y.reiniciar = true; y.tarea = { estado: 'listo', progreso: 1, mensaje: 'yt-dlp 2026.9.27.232945.dev0 descargado; reinicia para usarlo.' }; }
-        else { y.descargada = null; y.reiniciar = false; y.tarea = { estado: 'al_dia', progreso: 1, mensaje: 'Ya tienes la última versión estable (2026.8.19, incluida en la app).' }; }
+        if (nightly) { y.descargada = versionNightly; y.reiniciar = true; y.tarea = { estado: 'listo', progreso: 1, mensaje: `yt-dlp ${versionNightly} descargado; reinicia para usarlo.` }; }
+        else { y.descargada = null; y.reiniciar = false; y.tarea = { estado: 'al_dia', progreso: 1, mensaje: `Ya tienes la última versión estable (${y.incluida}, incluida en la app).` }; }
       }, 1500);
       return herramientas;
     },
@@ -231,7 +232,7 @@
       const t = cola.find(x => x.id === id);
       return { ok: true, completo: ajustes.log_completo, error: t?.error_detalle || t?.error,
         registro: ["[debug] Command-line config (equivalente): ['--referer', 'https://platzi.com/', '-o', 'index-v1-a1.%(ext)s', 'https://mediastream.platzi.com/video/h/x/index-v1-a1.m3u8?cP=***&pid=***']",
-                   '[debug] yt-dlp version stable@2026.08.19', '[generic] index-v1-a1: Downloading m3u8 information', '[hlsnative] Total fragments: 412'] };
+                   `[debug] yt-dlp version stable@${herramientas.ytdlp.en_uso}`, '[generic] index-v1-a1: Downloading m3u8 information', '[hlsnative] Total fragments: 412'] };
     },
     async copiar() { return true; },
     // ---- 1.6.0 ----

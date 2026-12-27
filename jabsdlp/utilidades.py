@@ -79,18 +79,22 @@ def runtimes_js():
 
 # (texto que aparece en el error de yt-dlp, código para traducir en la UI, mensaje en español, ¿es temporal?)
 # Los temporales se reintentan solos; los definitivos (privado, no disponible...) no.
-ERROR_COOKIES_DESCIFRAR = 'No se pudieron descifrar las cookies del navegador. Usa Firefox o un archivo cookies.txt.'
+ERROR_COOKIES_DESCIFRAR = 'No se pudieron descifrar las cookies del navegador. Prueba con otro navegador. Recomendamos Firefox.'
+ERROR_COOKIES_COPIAR = ('No se pudieron leer las cookies del navegador. Cierra el navegador por completo. '
+                       'Si el problema continúa, prueba con otro navegador. Recomendamos Firefox.')
+ERROR_YOUTUBE_BOT = ('YouTube pide iniciar sesión para confirmar que no eres un bot. Intenta actualizar yt-dlp en '
+                     'Ajustes → Herramientas. Si el aviso continúa, configura tu sesión en Ajustes → Descargas → Cookies.')
 
 ERRORES = [
-    ('Could not copy Chrome cookie database', 'cookies_copiar', 'No se pudieron leer las cookies del navegador (ciérralo o usa un archivo cookies.txt).', False),
+    ('Could not copy Chrome cookie database', 'cookies_copiar', ERROR_COOKIES_COPIAR, False),
     ('cookies database in', 'cookies_perfil', 'No se encontró el perfil del navegador. Revisa el navegador elegido en Ajustes → Descargas → Cookies.', False),
     ('Failed to decrypt', 'cookies_descifrar', ERROR_COOKIES_DESCIFRAR, False),
     ('cannot decrypt', 'cookies_descifrar', ERROR_COOKIES_DESCIFRAR, False),
     ('could not be decrypted', 'cookies_descifrar', ERROR_COOKIES_DESCIFRAR, False),
     ('HTTP Error 410', 'http410', 'No se puede descargar: error 410. La página no se descargó desde el servidor. '
                                   'Probablemente lo bloqueó por no coincidir el hash del video.', True),
-    ('Sign in to confirm', 'bot', 'YouTube pide iniciar sesión para confirmar que no eres un bot. Configura cookies en Ajustes.', False),
-    ('not a bot', 'bot', 'YouTube pide iniciar sesión para confirmar que no eres un bot. Configura cookies en Ajustes.', False),
+    ('Sign in to confirm', 'bot', ERROR_YOUTUBE_BOT, False),
+    ('not a bot', 'bot', ERROR_YOUTUBE_BOT, False),
     ('confirm your age', 'edad', 'Video con restricción de edad: configura cookies de una cuenta en Ajustes.', False),
     ('age-restricted', 'edad', 'Video con restricción de edad: configura cookies de una cuenta en Ajustes.', False),
     ('Private video', 'privado', 'El video es privado.', False),

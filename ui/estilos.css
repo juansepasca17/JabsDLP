@@ -173,6 +173,7 @@ select.entrada { padding-right: 30px; }
 }
 .segmentado button:hover { color: var(--text); }
 .segmentado button.activo { background: var(--card-3); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-2); }
+#aj-ytdlp-canal button:disabled { opacity: 0.55; cursor: default; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {

@@ -7,9 +7,8 @@ también puedes verlo sin descargarlo. Por dentro usa [yt-dlp](https://github.co
 
 ## Descargar
 
-**[Última versión](https://github.com/juansepasca17/JabsDLP/releases/latest)**:
-- **PC:** `JabsDLP.exe`, un solo archivo, sin instalador.
-- **Android:** `JabsDLP-<versión>-android.apk`, para celulares de 64 bits con Android 7 o superior.
+- **PC:** `JabsDLP.exe`, un solo archivo, sin instalador. [Última versión](https://github.com/juansepasca17/JabsDLP/releases/latest)
+- **Android:** `JabsDLP-<versión>-android.apk`, para celulares de 64 bits con Android 7 o superior. [Versiones con APK](https://github.com/juansepasca17/JabsDLP/releases)
 
 ## Qué hace
 

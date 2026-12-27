@@ -68,6 +68,16 @@ def test_clasificar_error_de_perfil_envuelto_por_ytdlp():
         assert clasificar_error(error)[0] == 'cookies_perfil'
 
 
+@pytest.mark.parametrize('original,codigo,consejo', [
+    ("Sign in to confirm you're not a bot", 'bot', 'Intenta actualizar yt-dlp'),
+    ('Could not copy Chrome cookie database', 'cookies_copiar', 'Recomendamos Firefox'),
+    ('Failed to decrypt with DPAPI', 'cookies_descifrar', 'Recomendamos Firefox'),
+])
+def test_error_muestra_como_continuar(original, codigo, consejo):
+    tipo, texto, temporal = clasificar_error(original)
+    assert tipo == codigo and consejo in texto and not temporal
+
+
 # ---------- B. idioma del audio ----------
 def test_idioma_audio_elige_la_pista():
     c = formatos.calcular(INFO, prefs(idioma_audio='es'))

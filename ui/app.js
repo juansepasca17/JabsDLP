@@ -258,6 +258,7 @@ const S = {
   plSel: new Set(),
   ajustes: {},
   herr: null,
+  ytdlpSolicitando: false,
   cola: [],
   resumen: {},
 };
@@ -1345,6 +1346,10 @@ function pintarEstado() {
   }
 }
 
+function ytdlpOcupado(tarea) {
+  return tarea?.estado === 'buscando' || tarea?.estado === 'descargando';
+}
+
 function pintarYtdlp(y) {
   if (!y) return;
   const origen = y.actualizada ? `descargada (${y.nightly ? 'nightly' : 'estable'})` : 'incluida en la app';
@@ -1354,16 +1359,20 @@ function pintarYtdlp(y) {
     motivo.textContent = y.roto ? `Motivo: ${y.motivo_roto || 'desconocido'}` : '';
     motivo.classList.toggle('oculto', !y.roto);
   }
-  $$('#aj-ytdlp-canal button').forEach(b => b.classList.toggle('activo', b.dataset.canal === S.ajustes.ytdlp_canal));
   const t = y.tarea || {};
-  const ocupado = t.estado === 'buscando' || t.estado === 'descargando';
+  const ocupado = S.ytdlpSolicitando || ytdlpOcupado(t);
+  $('#aj-ytdlp-canal').title = ocupado ? 'Espera a que termine la actualización para cambiar de canal.' : 'Canal de actualización';
+  $$('#aj-ytdlp-canal button').forEach(b => {
+    b.disabled = ocupado;
+    b.classList.toggle('activo', b.dataset.canal === S.ajustes.ytdlp_canal);
+  });
   if (t.mensaje) $('#aj-ytdlp-tarea').textContent = t.mensaje;
   $('#aj-ytdlp-barra').classList.toggle('oculto', !ocupado);
-  $('#aj-ytdlp-barra').classList.toggle('indet', t.estado === 'buscando');
+  $('#aj-ytdlp-barra').classList.toggle('indet', ocupado && t.estado !== 'descargando');
   $('#aj-ytdlp-barra').firstElementChild.style.width = `${Math.round((t.progreso || 0) * 100)}%`;
   const btn = $('#btn-ytdlp');
   btn.disabled = ocupado;
-  btn.innerHTML = ocupado ? `${ico('loader', 'sm spin')}${t.estado === 'buscando' ? 'Buscando' : `${Math.round((t.progreso || 0) * 100)}%`}` : `${ico('refresh', 'sm')}Buscar`;
+  btn.innerHTML = ocupado ? `${ico('loader', 'sm spin')}${t.estado === 'descargando' ? `${Math.round((t.progreso || 0) * 100)}%` : 'Buscando'}` : `${ico('refresh', 'sm')}Buscar`;
   $('#btn-reiniciar').classList.toggle('oculto', !y.reiniciar);
   $('#btn-restaurar-ytdlp').classList.toggle('oculto', !(y.descargada || y.actualizada) || ocupado);
   $('#aj-versiones').textContent = `JabsDLP ${$('#version').textContent.replace('v', '')} · yt-dlp ${y.en_uso} (incluida ${y.incluida})`;
@@ -1374,6 +1383,21 @@ function pintarYtdlp(y) {
     else if (t.estado === 'error' && S.ytdlpManual) toast(esc(t.mensaje), 'err');  // la búsqueda automática falla en silencio
   }
   pintarYtdlp.ultimo = clave;
+}
+
+async function buscarYtdlp(canal) {
+  if (S.ytdlpSolicitando || ytdlpOcupado(S.herr?.ytdlp?.tarea)) return;
+  S.ytdlpSolicitando = true;
+  pintarYtdlp(S.herr?.ytdlp);
+  try {
+    if (canal) await guardarAjuste({ ytdlp_canal: canal });
+    S.ytdlpManual = true;
+    S.herr = await API.buscar_ytdlp();
+  } finally {
+    S.ytdlpSolicitando = false;
+    pintarEstado();
+  }
+  return refrescarHerramientas();
 }
 
 async function guardarAjuste(cambios) {
@@ -1394,12 +1418,12 @@ async function refrescarHerramientas() {
   S.herr = await API.herramientas();
   pintarEstado();
   const d = S.herr.descarga || {};
-  const tareaYtdlp = S.herr.ytdlp?.tarea?.estado;
+  const tareaYtdlp = S.herr.ytdlp?.tarea;
   const aria = S.herr.aria2?.descarga || {};
   if (aria.estado === 'error' && refrescarHerramientas.aria !== 'error') toast(`No se pudo descargar aria2: ${esc(aria.error)}`, 'err');
   if (aria.estado === 'listo' && refrescarHerramientas.aria === 'descargando') toast('aria2 descargado e instalado.', 'ok');
   refrescarHerramientas.aria = aria.estado;
-  if (d.estado === 'descargando' || d.estado === 'extrayendo' || !S.herr.gpu || tareaYtdlp === 'buscando' || tareaYtdlp === 'descargando'
+  if (d.estado === 'descargando' || d.estado === 'extrayendo' || !S.herr.gpu || ytdlpOcupado(tareaYtdlp)
       || aria.estado === 'descargando') {
     setTimeout(refrescarHerramientas, 1000);
   } else if (d.estado === 'error' && !refrescarHerramientas.avisado) {
@@ -1486,11 +1510,7 @@ document.addEventListener('click', async e => {
   if (d.cookies) return guardarAjuste({ cookies_modo: d.cookies });
   if (d.canal) {
     if (d.canal === S.ajustes.ytdlp_canal) return;
-    await guardarAjuste({ ytdlp_canal: d.canal });
-    S.ytdlpManual = true;
-    S.herr = await API.buscar_ytdlp();
-    pintarEstado();
-    return refrescarHerramientas();
+    return buscarYtdlp(d.canal);
   }
   if (d.tarea === 'ver') {
     const t = S.cola.find(x => x.id === el.closest('.trabajo').dataset.id);
@@ -1550,7 +1570,7 @@ document.addEventListener('click', async e => {
       return;
     }
     case 'detectar-gpu': S.herr = await API.detectar_gpu(); pintarEstado(); return toast('Detección de GPU actualizada.', 'ok');
-    case 'buscar-ytdlp': S.ytdlpManual = true; S.herr = await API.buscar_ytdlp(); pintarEstado(); return refrescarHerramientas();
+    case 'buscar-ytdlp': return buscarYtdlp();
     case 'restaurar-ytdlp': S.herr = await API.restaurar_ytdlp(); pintarEstado(); return toast('Se usará la versión incluida al reiniciar.', 'ok');
     case 'reiniciar': {
       const r = await API.reiniciar();

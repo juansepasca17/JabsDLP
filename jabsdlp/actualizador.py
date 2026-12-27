@@ -14,9 +14,11 @@ import importlib.metadata
 import json
 import os
 import re
+import socket
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 
 from .ajustes import carpeta_local
@@ -161,9 +163,25 @@ def desactivar(motivo=None):
     _activa, _buscador = None, None
 
 
+def _es_error_dns(error):
+    causa = error.reason if isinstance(error, urllib.error.URLError) else error
+    return isinstance(causa, socket.gaierror)
+
+
+def _abrir_pypi(peticion, timeout):
+    """Reintenta la conexión si la resolución DNS falla momentáneamente."""
+    for espera in (0.5, 1.0, None):
+        try:
+            return urllib.request.urlopen(peticion, timeout=timeout)
+        except (urllib.error.URLError, socket.gaierror) as error:
+            if espera is None or not _es_error_dns(error):
+                raise
+            time.sleep(espera)
+
+
 def _json(url):
     peticion = urllib.request.Request(url, headers={'User-Agent': 'JabsDLP', 'Accept': 'application/json'})
-    with urllib.request.urlopen(peticion, timeout=30) as resp:
+    with _abrir_pypi(peticion, timeout=30) as resp:
         return json.load(resp)
 
 
@@ -204,7 +222,7 @@ def _descargar(archivo, destino, progreso_base, peso):
     temporal = destino + '.parcial'
     peticion = urllib.request.Request(archivo['url'], headers={'User-Agent': 'JabsDLP'})
     try:
-        with urllib.request.urlopen(peticion, timeout=60) as resp, open(temporal, 'wb') as f:
+        with _abrir_pypi(peticion, timeout=60) as resp, open(temporal, 'wb') as f:
             total = int(resp.headers.get('Content-Length') or archivo.get('size') or 0)
             hecho = 0
             while bloque := resp.read(1 << 16):
@@ -315,7 +333,11 @@ def actualizar(canal='estable'):
             _limpiar(conservar=nombres)
             _tarea.update(estado='listo', progreso=1.0, mensaje=f'yt-dlp {objetivo} descargado; reinicia para usarlo.')
         except Exception as e:  # noqa: BLE001 - se muestra en Ajustes
-            _tarea.update(estado='error', progreso=0.0, mensaje=f'No se pudo actualizar yt-dlp: {e}')
+            mensaje = f'No se pudo actualizar yt-dlp: {e}'
+            if _es_error_dns(e):
+                mensaje = ('No se pudo resolver la dirección de PyPI (DNS). Revisa tu conexión y pulsa Buscar de nuevo. '
+                           'Puedes usar la versión incluida.')
+            _tarea.update(estado='error', progreso=0.0, mensaje=mensaje)
         return dict(_tarea)
 
 

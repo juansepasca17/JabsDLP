@@ -2,6 +2,15 @@
 
 Lo nuevo de cada versión, de la más reciente a la más antigua. Los `.exe` y los APK están en [Releases](https://github.com/juansepasca17/JabsDLP/releases).
 
+## 1.8.1
+
+- El ejecutable de Windows incluye [yt-dlp estable 2026.12.12](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12) y su componente EJS 0.9.0.
+- Se corrigió el error de acceso denegado al cambiar de Nightly a Estable cuando ambas versiones usan el mismo paquete EJS. Ahora se reutiliza el archivo si su SHA-256 coincide.
+- El selector de canal queda desactivado durante la búsqueda o descarga, y los fallos DNS de PyPI se reintentan antes de mostrar un aviso.
+- JabsDLP conserva las entradas `HttpOnly` al importar un archivo de cookies y explica cuándo conviene actualizar yt-dlp o probar con otro navegador.
+
+**Aviso sobre YouTube en Windows.** Chrome y Edge todavía pueden impedir que yt-dlp lea o descifre las cookies. Si YouTube pide confirmar que no eres un bot, intenta actualizar yt-dlp en **Ajustes → Herramientas**. Si falla la lectura de la sesión, prueba con Firefox tras iniciar sesión en YouTube y selecciona **Ajustes → Descargas → Cookies → Navegador → Firefox**. Se verificó el análisis de metadatos con una sesión de Firefox. [Incidencia de yt-dlp en Windows](https://github.com/yt-dlp/yt-dlp/issues/10927)
+
 ## 1.8.0
 
 - **Ventanita (picture in picture)**: botón de dos cuadraditos en el reproductor. El video pasa a una ventanita
